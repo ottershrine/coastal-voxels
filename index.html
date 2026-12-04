@@ -16,23 +16,44 @@
   <meta name="twitter:title" content="Coastal Waves in 3.63M 3D Micro-Voxels — Live WebGL2 Demo (@ottershrine)" />
   <meta name="twitter:description" content="Turned a 10s handheld phone clip into an orbitable, relightable 3D WebGL2 voxel ocean with Gemini Neon ($0 runtime, <600 KB bundle)." />
   <meta name="twitter:image" content="https://ottershrine.github.io/coastal-voxels/preview.jpg" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦦</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --glass-bg: rgba(9, 13, 21, 0.76);
-      --glass-border: rgba(255, 255, 255, 0.16);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --cyan: #67e8f9;
-      --amber: #fcd34d;
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg: #070709;
+      --glass: rgba(11, 11, 15, 0.58);
+      --glass-strong: rgba(12, 12, 17, 0.86);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-hover: rgba(232, 184, 109, 0.48);
+      --ivory: #f5efe6;
+      --text: #ece7df;
+      --muted: #a49e95;
+      --gold: #e8b86d;
+      --cyan: #67e8f9;
+      --shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
+      --font-display: "Instrument Serif", Georgia, serif;
+      --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html, body, div, header, nav, section, span, a, button, input, h2, ol, li {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
     html, body {
-      width: 100%;
-      height: 100%;
+      margin: 0;
+      padding: 0;
+      width: 100dvw;
+      height: 100dvh;
       overflow: hidden;
-      background: #070b12;
+      background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      font-family: var(--font);
       -webkit-font-smoothing: antialiased;
       user-select: none;
       touch-action: none;
@@ -47,6 +68,44 @@
     }
     #gl-canvas:active { cursor: grabbing; }
 
+    body.hud-hidden .top-bar,
+    body.hud-hidden #dock,
+    body.hud-hidden .cinema-restore { display: none !important; }
+
+    body.hud-idle .top-bar,
+    body.hud-idle #dock { opacity: 0.34; }
+    body.hud-idle .top-bar:hover,
+    body.hud-idle #dock:hover,
+    body.hud-idle #dock:focus-within { opacity: 1; }
+
+    body.cinema-mode .top-bar,
+    body.cinema-mode #dock { opacity: 0; pointer-events: none; }
+    body.cinema-mode .top-bar *,
+    body.cinema-mode #dock * { pointer-events: none !important; }
+
+    .cinema-restore {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 20;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: var(--ivory);
+      font-family: var(--font);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    body.cinema-mode .cinema-restore { display: inline-flex; }
+
     /* Loading splash */
     #loader {
       position: fixed;
@@ -56,16 +115,16 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      background: radial-gradient(circle at 50% 45%, #111c2b 0%, #070b12 75%);
+      background: radial-gradient(circle at 50% 45%, #121218 0%, #070709 75%);
       z-index: 30;
-      transition: opacity 0.35s ease;
+      transition: opacity 0.4s ease;
     }
     #loader.hidden { opacity: 0; pointer-events: none; }
-    .loader-title { font-size: 18px; font-weight: 700; letter-spacing: 0.01em; }
-    .loader-sub { font-size: 13px; color: var(--muted); }
+    .loader-title { font-family: var(--font-display); font-size: 1.75rem; font-weight: 400; color: var(--ivory); }
+    .loader-sub { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
     .loader-bar {
       width: 210px;
-      height: 4px;
+      height: 3px;
       border-radius: 99px;
       background: rgba(255, 255, 255, 0.12);
       overflow: hidden;
@@ -73,7 +132,7 @@
     .loader-fill {
       width: 35%;
       height: 100%;
-      background: linear-gradient(90deg, var(--cyan), #38bdf8);
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
       border-radius: 99px;
       transition: width 0.25s ease;
     }
@@ -81,122 +140,193 @@
     /* Top bar */
     .top-bar {
       position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
+      top: max(16px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       z-index: 15;
       pointer-events: none;
+      transition: opacity 420ms var(--ease-out);
     }
-    .top-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
-    .pill {
+    .top-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+    .brand-bar {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 7px 13px;
-      border-radius: 10px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      text-decoration: none;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-      pointer-events: auto;
+      gap: 10px;
+      padding: 6px 14px 6px 8px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      box-shadow: var(--shadow);
     }
-    .pill:hover { border-color: rgba(255, 255, 255, 0.32); }
-    .pill .cyan { color: var(--cyan); }
-    .pill .amber { color: var(--amber); }
-    .pill .muted { color: var(--muted); font-weight: 500; }
-    button.pill { cursor: pointer; }
-    #hint-pill { font-size: 12px; color: #cbd5e1; }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ivory);
+      text-decoration: none;
+      font-size: 0.76rem;
+      font-weight: 600;
+      transition: background 160ms ease;
+    }
+    .back-link:hover { background: rgba(255, 255, 255, 0.14); }
+    .piece-title {
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      line-height: 1;
+      color: var(--ivory);
+    }
+    .piece-meta {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--muted);
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      font-family: var(--font);
+      font-size: 0.77rem;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--ivory);
+      text-decoration: none;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: border-color 160ms ease, background 160ms ease, transform 180ms var(--ease-out);
+    }
+    .hud-pill:hover { border-color: var(--border-hover); background: var(--glass-strong); transform: translateY(-1px); }
+    .follow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: var(--ivory);
+      color: #09090c;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      transition: transform 180ms var(--ease-out), background 160ms ease;
+    }
+    .follow-pill:hover { transform: translateY(-1px); background: #ffffff; }
+    .x-icon { width: 12px; height: 12px; fill: currentColor; flex-shrink: 0; }
 
-    /* Bottom floating glass dock */
+    /* Bottom slim floating capsule */
     #dock {
       position: fixed;
-      bottom: 16px;
+      bottom: max(16px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
-      width: min(760px, calc(100vw - 24px));
-      padding: 10px 12px;
-      border-radius: 14px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+      width: fit-content;
+      max-width: min(740px, calc(100dvw - 24px));
+      padding: 6px 8px;
+      border-radius: 26px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      box-shadow: var(--shadow);
       z-index: 15;
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      flex-direction: column-reverse;
+      gap: 0;
+      transition: opacity 420ms var(--ease-out), background 200ms ease;
     }
+    #dock:not(.collapsed) {
+      width: min(680px, calc(100dvw - 24px));
+      padding: 12px 14px 10px;
+      border-radius: 20px;
+      background: var(--glass-strong);
+      gap: 10px;
+    }
+    #dock.collapsed .scrub-tray { display: none; }
     .dock-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      justify-content: center;
+      gap: 6px;
       flex-wrap: wrap;
     }
+    #dock:not(.collapsed) .dock-row { justify-content: space-between; }
+    .scrub-tray {
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .divider { width: 1px; height: 16px; background: var(--border); margin-inline: 2px; }
     .seg {
       display: inline-flex;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      border-radius: 9px;
-      padding: 2px;
-      gap: 2px;
+      gap: 3px;
     }
     .btn {
       appearance: none;
       border: 1px solid transparent;
       background: transparent;
-      color: #cbd5e1;
-      font-size: 12.5px;
+      color: rgba(236, 231, 223, 0.8);
+      font-family: var(--font);
+      font-size: 0.76rem;
       font-weight: 600;
-      padding: 6px 10px;
-      border-radius: 7px;
+      padding: 7px 11px;
+      border-radius: 999px;
       cursor: pointer;
       white-space: nowrap;
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      line-height: 1;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
     }
-    .btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .btn:hover { color: var(--ivory); background: rgba(255, 255, 255, 0.09); }
     .btn.active {
       background: rgba(103, 232, 249, 0.18);
-      border-color: rgba(103, 232, 249, 0.55);
-      color: #a5f3fc;
+      border-color: rgba(103, 232, 249, 0.52);
+      color: #e0f2fe;
     }
     .btn.active.sunset {
-      background: rgba(252, 211, 77, 0.18);
-      border-color: rgba(252, 211, 77, 0.55);
-      color: #fde68a;
+      background: rgba(232, 184, 109, 0.22);
+      border-color: rgba(232, 184, 109, 0.58);
+      color: var(--ivory);
     }
     .btn.standalone {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.14);
-      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border-color: var(--border);
+      color: var(--ivory);
     }
     .scrub-wrap {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       flex: 1;
-      min-width: 140px;
+      min-width: 160px;
     }
     .scrub-wrap input[type="range"] {
       flex: 1;
-      accent-color: var(--cyan);
+      accent-color: var(--gold);
       cursor: pointer;
       height: 4px;
     }
     .time-readout {
-      font-size: 11.5px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
       font-variant-numeric: tabular-nums;
-      color: #cbd5e1;
-      min-width: 38px;
+      color: var(--ivory);
+      min-width: 40px;
       text-align: right;
     }
 
@@ -204,8 +334,9 @@
     #method-modal {
       position: fixed;
       inset: 0;
-      background: rgba(5, 8, 14, 0.68);
-      backdrop-filter: blur(6px);
+      background: rgba(5, 5, 8, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -214,71 +345,83 @@
     }
     #method-modal.open { display: flex; }
     .modal-card {
-      max-width: 490px;
+      max-width: 500px;
       width: 100%;
-      background: #0d131f;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 14px;
-      padding: 20px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-      line-height: 1.5;
-      font-size: 13.5px;
-      color: #e2e8f0;
+      background: #0d0d12;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      line-height: 1.55;
+      font-size: 0.86rem;
+      color: var(--text);
     }
     .modal-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
-    .modal-head h2 { font-size: 16px; color: #fff; }
-    .modal-card ol { padding-left: 18px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-    .modal-card code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 4px; color: var(--cyan); font-size: 12px; }
-    .modal-foot { font-size: 12px; color: var(--muted); border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
+    .modal-head h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.55rem; color: var(--ivory); }
+    .modal-card ol { padding-left: 18px; display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; }
+    .modal-card code { background: rgba(255,255,255,0.08); padding: 1px 6px; border-radius: 5px; color: var(--gold); font-family: var(--font-mono); font-size: 0.76rem; }
+    .modal-foot { font-size: 0.78rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 12px; }
 
-    @media (max-width: 600px) {
-      .top-bar { top: 10px; left: 10px; right: 10px; }
-      .pill { padding: 6px 10px; font-size: 12px; }
-      #hint-pill { display: none; }
-      #dock { bottom: 10px; width: calc(100vw - 16px); padding: 8px 10px; gap: 7px; }
-      .btn { padding: 6px 8px; font-size: 11.5px; }
+    @media (max-width: 720px) {
+      .piece-meta, .next-lab-pill, .divider { display: none; }
+      .piece-title { font-size: 1rem; }
+      .btn { padding: 6px 9px; font-size: 0.72rem; }
+      .follow-pill span { display: none; }
     }
   </style>
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
+  <button type="button" class="cinema-restore" id="btn-restore-ui" aria-label="Show controls">Show UI (H)</button>
 
   <div id="loader">
-    <div class="loader-title">Loading 3D Micro-Voxel Coast…</div>
+    <div class="loader-title">Coastal Voxels</div>
     <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
     <div class="loader-sub" id="loader-sub">Fetching compressed wave field (&lt;1 MB)</div>
   </div>
 
-  <div class="top-bar">
-    <div class="top-left">
-      <a class="pill" href="https://x.com/ottershrine" target="_blank" rel="noopener">
-        Built by <span class="cyan">@ottershrine</span> <span class="muted">· $0 WebGL2</span>
-      </a>
-      <a class="pill" href="https://ottershrine.github.io/">← All Labs</a>
-      <button class="pill" id="btn-method">? Method</button>
+  <header class="top-bar">
+    <div class="top-group">
+      <div class="brand-bar">
+        <a class="back-link" href="https://ottershrine.github.io/">← Gallery</a>
+        <span class="piece-title">Coastal Voxels</span>
+        <span class="piece-meta" id="vox-stat">3.63M voxels</span>
+      </div>
+      <button type="button" class="hud-pill" id="btn-method">Method</button>
     </div>
-    <div class="pill" id="hint-pill">Drag to orbit · Scroll to zoom · <span class="amber" id="vox-stat">…</span></div>
-  </div>
+    <nav class="top-group" aria-label="Exhibition navigation">
+      <a class="hud-pill next-lab-pill" href="https://ottershrine.github.io/lantern-alley/">Next Lab →</a>
+      <a class="follow-pill" href="https://x.com/ottershrine" target="_blank" rel="noopener">
+        <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        Follow <span>@ottershrine</span>
+      </a>
+      <button type="button" class="hud-pill" id="btn-cinema" title="Hide interface (H)">Hide UI</button>
+    </nav>
+  </header>
 
-  <div id="dock">
+  <div id="dock" class="collapsed">
     <div class="dock-row">
       <button class="btn standalone active" id="btn-freeze">⏸ Frozen</button>
+      <span class="divider" aria-hidden="true"></span>
       <div class="seg" role="group" aria-label="Lighting mood">
         <button class="btn" data-mood="overcast" id="mood-overcast">Overcast</button>
         <button class="btn" data-mood="sunset" id="mood-sunset">Sunset</button>
         <button class="btn active" data-mood="bio" id="mood-bio">Bioluminescent</button>
       </div>
+      <span class="divider" aria-hidden="true"></span>
       <div class="seg" role="group" aria-label="Camera mode">
         <button class="btn active" id="cam-orbit">3D Orbit</button>
         <button class="btn" id="cam-phone">Phone Cam</button>
       </div>
+      <span class="divider" aria-hidden="true"></span>
+      <button class="btn standalone" id="btn-tune" aria-expanded="false">Tune</button>
     </div>
-    <div class="dock-row">
+    <div class="dock-row scrub-tray">
       <div class="scrub-wrap">
         <input id="scrub" type="range" min="0" max="4.66" step="0.02" value="2.20" />
         <span class="time-readout" id="time-readout">2.20s</span>
@@ -290,7 +433,7 @@
   <div id="method-modal" aria-hidden="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>$0.00 Phone Video → 3D Voxel Pipeline</h2>
+        <h2>$0 Phone Video → 3D Voxel Pipeline</h2>
         <button class="btn standalone" id="btn-close-method">Close</button>
       </div>
       <ol>
@@ -299,7 +442,7 @@
         <li><strong>15th-percentile foam erasure:</strong> Warp frames into a panorama and take the 15th-% darkest pixel at every point — crashing surf disappears, revealing <code>243</code> dark wet boulders.</li>
         <li><strong>WebGL2 3D DDA raymarcher:</strong> Sculpt cleaved granite + basalt boulders into a <code>384×96×320</code> brick-accelerated <code>TEXTURE_3D</code> alongside curling voxel waves, 6-ray AO, HDR bloom, and 3D spray cubes.</li>
       </ol>
-      <div class="modal-foot">Built with Gemini Neon · Zero neural nets at runtime · Zero cloud GPUs · Runs live in your browser. <a href="https://x.com/ottershrine" target="_blank" rel="noopener" style="color:var(--cyan);font-weight:600;text-decoration:none;margin-left:6px;">Follow @ottershrine on X →</a></div>
+      <div class="modal-foot">Zero neural nets at runtime · Zero cloud GPUs · Runs live in your browser. <a href="https://x.com/ottershrine" target="_blank" rel="noopener" style="color:var(--gold);font-weight:600;text-decoration:none;margin-left:6px;">Follow @ottershrine on 𝕏 →</a></div>
     </div>
   </div>
 
@@ -1717,6 +1860,42 @@
       window.forceRenderNow = () => renderFrame(performance.now());
 
       // Hide loader & start main loop
+      if (new URLSearchParams(window.location.search).get('hud') === '0') {
+        document.body.classList.add('hud-hidden');
+      }
+      const dockEl = document.getElementById('dock');
+      const btnTune = document.getElementById('btn-tune');
+      btnTune?.addEventListener('click', () => {
+        const collapsed = dockEl.classList.toggle('collapsed');
+        btnTune.textContent = collapsed ? 'Tune' : 'Done';
+        btnTune.setAttribute('aria-expanded', String(!collapsed));
+        if (!collapsed) document.body.classList.remove('hud-idle');
+      });
+      const btnCinema = document.getElementById('btn-cinema');
+      const btnRestoreUi = document.getElementById('btn-restore-ui');
+      const toggleCinema = (force) => {
+        const next = typeof force === 'boolean' ? force : !document.body.classList.contains('cinema-mode');
+        document.body.classList.toggle('cinema-mode', next);
+      };
+      btnCinema?.addEventListener('click', () => toggleCinema(true));
+      btnRestoreUi?.addEventListener('click', () => toggleCinema(false));
+      window.addEventListener('keydown', (e) => {
+        if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey && !e.altKey) toggleCinema();
+      });
+      let idleTimer = null;
+      const bumpIdle = () => {
+        document.body.classList.remove('hud-idle');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          if (dockEl.classList.contains('collapsed') && !document.body.classList.contains('cinema-mode')) {
+            document.body.classList.add('hud-idle');
+          }
+        }, 4800);
+      };
+      window.addEventListener('pointermove', bumpIdle, { passive: true });
+      window.addEventListener('pointerdown', bumpIdle, { passive: true });
+      bumpIdle();
+
       renderFrame(performance.now());
       document.getElementById('loader').classList.add('hidden');
       window.__READY__ = true;
